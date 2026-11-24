@@ -24,6 +24,12 @@
 <style>
 @view-transition{navigation:auto}
 @media (prefers-reduced-motion:reduce){@view-transition{navigation:none}}
+/* arriving from another page: fade through the dark instead of cross-fading two pages' text over a half-drawn scene */
+::view-transition{background:var(--bg,#000)}
+::view-transition-old(root){animation:.18s cubic-bezier(.23,1,.32,1) both jg-vt-out}
+::view-transition-new(root){animation:.3s cubic-bezier(.23,1,.32,1) .18s both jg-vt-in}
+@keyframes jg-vt-out{to{opacity:0}}
+@keyframes jg-vt-in{from{opacity:0}}
 /* Inter is self-hosted and preloaded (fontsource 5.3.0, OFL: fonts/OFL-Inter.txt) so text renders in it from the first paint; from Google it arrived after first paint and the lede re-wrapped, pushing the page down (CLS 0.23 on phones). Same fix as joe-site. */
 @font-face{font-family:"Inter";font-style:normal;font-display:swap;font-weight:100 900;src:url(fonts/inter-latin-wght-normal.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* Inter fallback per weight, with digits and capitals sized on their own (unicode-range): Arial's are narrower than Inter's tabular digits and wider than its capitals */
