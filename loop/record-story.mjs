@@ -1,5 +1,5 @@
 // Frame-accurate capture of a 5-beat story clip for "How a model reads".
-// Usage: serve the repo root on 127.0.0.1:8765 (python3 -m http.server 8765), then OUT=/tmp/out/ node loop/record-story.mjs
+// Usage: OUT=/tmp/out/ node loop/record-story.mjs   (loads the page from disk; no server needed)
 // Needs puppeteer-core (path below) and Google Chrome; no ffmpeg: frames are re-encoded to MP4 by Chrome's MediaRecorder.
 // Each frame's state (text typed so far, merge step) is a pure function of t,
 // so the clip is deterministic; frames are then re-encoded to MP4 in Chrome via MediaRecorder.
@@ -7,8 +7,9 @@ import { createRequire } from 'module';
 import fs from 'fs';
 const puppeteer = createRequire('/Users/joezgao/Developer/micrograd-3d/package.json')('puppeteer-core');
 const DIR = process.env.OUT || new URL('.', import.meta.url).pathname; // where story.mp4 and beat frames are written
-const FPS = 30, DPR = 1920 / 740;
-const CLIP = { x: 22, y: 32, w: 740, h: 416 }; // CSS px, after scrolling the text panel to the top
+// Narrow column (box edge ~40 video px past the last tile) so the right-aligned hover readout lands above the ë, scaled up to fill 1920.
+const COL = 540, FPS = 30, DPR = 1920 / (COL + 20);
+const CLIP = { x: 22, w: COL + 20, h: Math.round((COL + 20) * 9 / 16) }; // CSS px, 16:9; vertically centred on the "Your text" label → token box block
 const ONLY = process.argv[2]; // optional: comma list of seconds to dump as stills
 
 // The box never empties (an empty #tokens box is taller, which would jump the layout at the loop seam).
@@ -39,11 +40,23 @@ await p.evaluateOnNewDocument(() => {
   Element.prototype.animate = function (k, o) { const a = orig.call(this, k, o); a.pause(); a.currentTime = 0; window.__anims.push({ a, s: window.__vt }); return a; };
   window.__tick = vt => { window.__anims = window.__anims.filter(x => { const t = (vt - x.s) * 1000, d = x.a.effect.getTiming().duration; if (t >= d) { x.a.cancel(); return false; } x.a.currentTime = t; return true; }); };
 });
-await p.goto('http://127.0.0.1:8765/how-a-model-reads.html', { waitUntil: 'networkidle0' });
+// Serve the repo from disk under an http origin (file:// blocks the crossorigin font preload, so Inter would not load).
+const ROOT = new URL('..', import.meta.url).pathname, TYPES = { html: 'text/html', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg' };
+await p.setRequestInterception(true);
+p.on('request', r => { const u = new URL(r.url()); if (u.host !== 'piece.local') return r.continue();
+  try { r.respond({ status: 200, contentType: TYPES[u.pathname.split('.').pop()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(ROOT + decodeURIComponent(u.pathname.slice(1))) }); }
+  catch { r.respond({ status: 404, body: '' }); } });
+await p.goto('http://piece.local/how-a-model-reads.html', { waitUntil: 'networkidle0' });
+if (!(await p.evaluate(() => document.fonts.check('16px Inter')))) throw new Error('Inter did not load');
 await p.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}' +
-  // capture-only framing: shorter input box, token box held at its 150px default, fixed heights so the loop never jumps
-  '#input{height:90px!important;min-height:0!important}#tokens,#tokens:empty{min-height:150px!important;height:150px!important}' });
-const top = await p.evaluate(() => document.querySelector('#input').getBoundingClientRect().top + scrollY - 44);
+  // capture-only framing: both boxes cut to the one line they ever hold (fixed heights, so the loop never jumps);
+  // hidden: the scrubber (the tokens label already says "after N merges"), the preset chips, the stats row (its amber numeral out-pulled the ë),
+  // and the hover hint until the payoff, so the readout appears in an empty slot.
+  '#input{height:56px!important;min-height:0!important}#tokens,#tokens:empty{min-height:0!important;height:68px!important;overflow:hidden!important}.scrub,.presets,.readout{visibility:hidden}' +
+  `.grid{grid-template-columns:${COL}px 320px!important}#input{height:52px!important}#info{visibility:hidden}#info.__show{visibility:visible}` });
+await p.evaluate(() => { const i = document.querySelector('#input'); i.value = 'O Romeo, Romeo, where art thou, Zoë?'; i.dispatchEvent(new Event('input', { bubbles: true })); });
+const top = await p.evaluate(h => { const y = e => document.querySelector(e).getBoundingClientRect();
+  const a = y('label[for=input]').top + scrollY, z = y('#tokens').bottom + scrollY; return Math.round((a + z) / 2 - h / 2); }, CLIP.h);
 await p.evaluate(y => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, y); }, top);
 const apply = (s, vt) => p.evaluate(({ text, step, vt }) => {
   window.__vt = vt;
@@ -58,14 +71,14 @@ const drawPtr = (f, vt) => p.evaluate((f) => {
     c.innerHTML = '<svg width="18" height="26" viewBox="0 0 18 26"><path d="M1 1 L1 20 L6 15.5 L9.5 23.5 L12.6 22.2 L9.2 14.4 L16 14.4 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>'; document.body.append(c); }
   if (f < 0) { c.style.display = 'none'; return; }
   const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect();
-  const x1 = r.x + r.width * 0.55, y1 = r.y + r.height * 0.6, x0 = x1 + 150, y0 = y1 + 150;
+  const x1 = r.x + r.width * 0.5, y1 = r.bottom + 1, x0 = x1 + 150, y0 = y1 + 150; // tip just under the tile, never covering it
   c.style.display = 'block'; c.style.transform = `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px)`;
 }, f);
 const shoot = async (t, path) => { const st = state(t); await apply(st, t); await drawPtr(st.ptr, t);
-  if (st.hover !== hovering) { hovering = st.hover;
+  if (st.hover !== hovering) { hovering = st.hover; await p.evaluate(h => document.querySelector('#info').classList.toggle('__show', h), hovering);
     if (hovering) { const c = await p.evaluate(() => { const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect(); return [r.x + r.width * 0.55, r.y + r.height * 0.6]; }); await p.mouse.move(c[0], c[1]); }
     else await p.mouse.move(1400, 10);
-  } await p.evaluate(() => new Promise(r => requestAnimationFrame(() => r()))); return p.screenshot({ path, type: 'jpeg', quality: 88, clip: { x: CLIP.x, y: top + CLIP.y, width: CLIP.w, height: CLIP.h } }); };
+  } await p.evaluate(() => new Promise(r => requestAnimationFrame(() => r()))); return p.screenshot({ path, type: 'jpeg', quality: 88, clip: { x: CLIP.x, y: top, width: CLIP.w, height: CLIP.h } }); };
 
 if (ONLY) {
   for (const s of ONLY.split(',')) await shoot(+s, `${DIR}still-${s}.jpg`);
