@@ -10,7 +10,7 @@ const DIR = process.env.OUT || new URL('.', import.meta.url).pathname; // where 
 // Narrow column (box edge ~40 video px past the last tile) so the right-aligned hover readout lands above the ë, scaled up to fill 1920.
 const COL = +(process.env.COL || 330), FPS = 30, DPR = 1920 / (COL + 20);
 const CLIP = { x: 22, w: COL + 20, h: Math.round((COL + 20) * 9 / 16) }; // CSS px, 16:9; vertically centred on the "Your text" label → token box block
-const TOKH = +(process.env.TOKH || 80), TOKP = +(process.env.TOKP || 7); // token box: exactly two rows of tiles
+const TOKH = +(process.env.TOKH || 76), TOKP = +(process.env.TOKP || 5); // token box: exactly two rows of tiles
 const ONLY = process.argv[2]; // optional: comma list of seconds to dump as stills
 
 // The box never empties (an empty #tokens box is taller, which would jump the layout at the loop seam).
@@ -53,13 +53,13 @@ await p.addStyleTag({ content: '*,*::before,*::after{transition:none!important;a
   // capture-only framing: both boxes cut to the one line they ever hold (fixed heights, so the loop never jumps);
   // hidden: the scrubber (the tokens label already says "after N merges"), the preset chips, the stats row (its amber numeral out-pulled the ë),
   // and the hover hint until the payoff, so the readout appears in an empty slot.
-  '#input{height:56px!important;min-height:0!important}#tokens,#tokens:empty{min-height:0!important;height:' + TOKH + 'px!important;padding:' + TOKP + 'px 10px!important;overflow:hidden!important}.scrub,.presets,.readout{visibility:hidden}' +
-  `.grid{grid-template-columns:${COL}px 320px!important}#input{height:44px!important}#info{visibility:hidden;margin-top:6px!important}#info.__show{visibility:visible}.tokens-head{margin-top:14px!important;margin-bottom:8px!important}` });
+  '#input{height:56px!important;min-height:0!important}#tokens,#tokens:empty{min-height:0!important;height:' + TOKH + 'px!important;padding:' + TOKP + 'px 10px!important;overflow:hidden!important}.presets,.readout,.scrub-top,.ticks,#now{display:none!important}.scrub{margin-top:4px!important;padding-top:0!important;border-top:0!important}#step{margin:2px 0 0!important}' +
+  `.grid{grid-template-columns:${COL}px 320px!important}#input{height:32px!important;padding:3px 16px!important}#info{visibility:hidden;margin-top:3px!important}#info.__show{visibility:visible}.tokens-head{margin-top:9px!important;margin-bottom:5px!important}` });
 // capture-only: in a two-row column the readout would wrap onto its own line above the box, far from the ë on row 2; move it just under the box.
 await p.evaluate(() => document.querySelector('#tokens').after(document.querySelector('#info')));
 await p.evaluate(() => { const i = document.querySelector('#input'); i.value = 'O Romeo, Romeo, where art thou, Zoë?'; i.dispatchEvent(new Event('input', { bubbles: true })); });
 const top = await p.evaluate(h => { const y = e => document.querySelector(e).getBoundingClientRect();
-  const a = y('#input').top + scrollY, z = y('#info').bottom + scrollY; return Math.round((a + z) / 2 - h / 2); }, CLIP.h);
+  const a = y('#input').top + scrollY, z = y('#step').bottom + scrollY; return Math.round((a + z) / 2 - h / 2); }, CLIP.h);
 await p.evaluate(y => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, y); }, top);
 const apply = (s, vt) => p.evaluate(({ text, step, vt }) => {
   window.__vt = vt;
