@@ -25,7 +25,7 @@ function state(t) {
   if (t >= 6.4) step = lerp(550, 2000, 6.4, 8.6, t);
   if (t >= 9.6) text += typed(D, 9.6, 11.6, t);
   const ptr = t >= 12.8 && t < 18.2 ? ease((t - 12.8) / 0.8) : -1;
-  if (t >= 18.2) { text = A; step = lerp(2000, 0, 18.2, 19.4, t); }
+  if (t >= 18.2) { text = A; step = 0; } // snap: the reset frame already equals the loop's first frame
   return { text, step, hover: t >= 13.6 && t < 18.2, ptr };
 }
 const DUR = 20.0;
@@ -71,12 +71,12 @@ const drawPtr = (f, vt) => p.evaluate((f) => {
     c.innerHTML = '<svg width="18" height="26" viewBox="0 0 18 26"><path d="M1 1 L1 20 L6 15.5 L9.5 23.5 L12.6 22.2 L9.2 14.4 L16 14.4 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>'; document.body.append(c); }
   if (f < 0) { c.style.display = 'none'; return; }
   const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect();
-  const x1 = r.x + r.width * 0.5, y1 = r.bottom + 1, x0 = x1 + 150, y0 = y1 + 150; // tip just under the tile, never covering it
+  const x1 = r.right - 5, y1 = r.bottom - 5, x0 = x1 + 150, y0 = y1 + 150; // tip inside the tile's lower-right corner, body off the glyph
   c.style.display = 'block'; c.style.transform = `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px) scale(.7)`; // .7: the whole arrow stays inside the token box
 }, f);
 const shoot = async (t, path) => { const st = state(t); await apply(st, t); await drawPtr(st.ptr, t);
   if (st.hover !== hovering) { hovering = st.hover; await p.evaluate(h => document.querySelector('#info').classList.toggle('__show', h), hovering);
-    if (hovering) { const c = await p.evaluate(() => { const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect(); return [r.x + r.width * 0.55, r.y + r.height * 0.6]; }); await p.mouse.move(c[0], c[1]); }
+    if (hovering) { const c = await p.evaluate(() => { const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect(); return [r.right - 5, r.bottom - 5]; }); await p.mouse.move(c[0], c[1]); }
     else await p.mouse.move(1400, 10);
   } await p.evaluate(() => new Promise(r => requestAnimationFrame(() => r()))); return p.screenshot({ path, type: 'jpeg', quality: 88, clip: { x: CLIP.x, y: top, width: CLIP.w, height: CLIP.h } }); };
 
