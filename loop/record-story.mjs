@@ -53,7 +53,7 @@ await p.addStyleTag({ content: '*,*::before,*::after{transition:none!important;a
   // hidden: the scrubber (the tokens label already says "after N merges"), the preset chips, the stats row (its amber numeral out-pulled the ë),
   // and the hover hint until the payoff, so the readout appears in an empty slot.
   '#input{height:56px!important;min-height:0!important}#tokens,#tokens:empty{min-height:0!important;height:68px!important;overflow:hidden!important}.scrub,.presets,.readout{visibility:hidden}' +
-  `.grid{grid-template-columns:${COL}px 320px!important}#input{height:52px!important}#info{visibility:hidden}#info.__show{visibility:visible}` });
+  `.grid{grid-template-columns:${COL}px 320px!important}#input{height:44px!important}#info{visibility:hidden}#info.__show{visibility:visible}` });
 await p.evaluate(() => { const i = document.querySelector('#input'); i.value = 'O Romeo, Romeo, where art thou, Zoë?'; i.dispatchEvent(new Event('input', { bubbles: true })); });
 const top = await p.evaluate(h => { const y = e => document.querySelector(e).getBoundingClientRect();
   const a = y('label[for=input]').top + scrollY, z = y('#tokens').bottom + scrollY; return Math.round((a + z) / 2 - h / 2); }, CLIP.h);
@@ -67,12 +67,12 @@ const apply = (s, vt) => p.evaluate(({ text, step, vt }) => {
 let hovering = false;
 const drawPtr = (f, vt) => p.evaluate((f) => {
   let c = document.getElementById('__ptr');
-  if (!c) { c = document.createElement('div'); c.id = '__ptr'; c.style.cssText = 'position:fixed;left:0;top:0;width:18px;height:26px;pointer-events:none;z-index:99;display:none';
+  if (!c) { c = document.createElement('div'); c.id = '__ptr'; c.style.cssText = 'position:fixed;left:0;top:0;width:18px;height:26px;pointer-events:none;z-index:99;display:none;transform-origin:0 0';
     c.innerHTML = '<svg width="18" height="26" viewBox="0 0 18 26"><path d="M1 1 L1 20 L6 15.5 L9.5 23.5 L12.6 22.2 L9.2 14.4 L16 14.4 Z" fill="#fff" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>'; document.body.append(c); }
   if (f < 0) { c.style.display = 'none'; return; }
   const e = [...document.querySelectorAll('#tokens .tk')].find(x => x.textContent.includes('ë')); const r = e.getBoundingClientRect();
   const x1 = r.x + r.width * 0.5, y1 = r.bottom + 1, x0 = x1 + 150, y0 = y1 + 150; // tip just under the tile, never covering it
-  c.style.display = 'block'; c.style.transform = `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px)`;
+  c.style.display = 'block'; c.style.transform = `translate(${x0 + (x1 - x0) * f}px, ${y0 + (y1 - y0) * f}px) scale(.7)`; // .7: the whole arrow stays inside the token box
 }, f);
 const shoot = async (t, path) => { const st = state(t); await apply(st, t); await drawPtr(st.ptr, t);
   if (st.hover !== hovering) { hovering = st.hover; await p.evaluate(h => document.querySelector('#info').classList.toggle('__show', h), hovering);
