@@ -240,6 +240,7 @@ footer p{margin:0;max-width:760px}
   .scrub{order:3;margin-top:16px;padding-top:14px}
   .presets{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}   /* one row; the last chip, cut at the edge, says it scrolls */
   .presets::-webkit-scrollbar{display:none}
+  .presets.more{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 24px),transparent)}   /* fades while more chips wait to the right */
   .chip{flex:none}
   .tokens-head{order:4;margin-top:22px}
   #tokens{order:5}
@@ -713,16 +714,35 @@ function tick() {
   setK(k + d);
   playing = setTimeout(tick, k < 40 ? 420 : 110);
 }
-$("play").addEventListener("click", () => {
-  if (playing) { stop(); return; }
+function start() {
   if (k >= N) setK(0, false);
   $("play").setAttribute("aria-pressed", "true"); $("play").textContent = "Pause";
   playing = setTimeout(tick, 80);
+}
+/* On arrival the pieces start growing on their own at 1.2 s, which relabels Play as Pause. A visitor who read
+   "Play" and clicks just after would stop the very thing they asked for, so a click in the 1.5 s after the
+   automatic start keeps it going. Any earlier touch or key means the visitor is driving: no auto start. */
+let autoAt = -1e9, acted = false;
+$("play").addEventListener("click", () => {
+  if (playing && performance.now() - autoAt < 1500) return;
+  if (playing) { stop(); return; }
+  start();
 });
+addEventListener("pointerdown", () => { acted = true; }, { capture: true, once: true });
+addEventListener("keydown", () => { acted = true; }, { capture: true, once: true });
+if (!reduced.matches) setTimeout(() => { if (!acted && !playing && k === 12) { start(); autoAt = performance.now(); } }, 1200);
+
+/* phones: the example chips scroll in one row; fade the right edge only while more chips wait there */
+const presets = document.querySelector(".presets");
+function presetsEdge() { presets.classList.toggle("more", presets.scrollWidth - presets.clientWidth - presets.scrollLeft > 2); }
+presets.addEventListener("scroll", presetsEdge, { passive: true });
+addEventListener("resize", presetsEdge);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(presetsEdge);
 
 input.value = PRESETS.mix;
 setPressed();
 update(false);
+presetsEdge();
 })();
 </script>
 </body>
